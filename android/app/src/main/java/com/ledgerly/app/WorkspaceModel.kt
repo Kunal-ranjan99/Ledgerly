@@ -28,6 +28,11 @@ class WorkspaceModel(application: Application): AndroidViewModel(application) {
     var error by mutableStateOf(""); private set
     var notice by mutableStateOf("")
     var attachments by mutableStateOf<List<JSONObject>>(emptyList()); private set
+    val draft = mutableStateMapOf<String,String>()
+    var draftInitialised=false
+    var reviewDraft by mutableStateOf<JSONObject?>(null)
+    var lastDraftPayload=""
+    var draftRequestKey=java.util.UUID.randomUUID().toString()
     private val prefs = application.getSharedPreferences("native-settings",0)
     var dark by mutableStateOf(prefs.getBoolean("dark",false)); private set
     val user get() = session?.obj("user") ?: JSONObject()
@@ -41,7 +46,7 @@ class WorkspaceModel(application: Application): AndroidViewModel(application) {
         viewModelScope.launch {
             try { block() }
             catch(e: Exception) {
-                if(e is ApiFailure && e.status==401) { api.clear();session=null;data=JSONObject();panel=null }
+                if(e is ApiFailure && e.status==401) { api.clear();session=null;data=JSONObject();panel=null;resetDraft() }
                 error=e.message ?: "Something went wrong. Try again."
             } finally {busy=false;booting=false}
         }
@@ -65,17 +70,18 @@ class WorkspaceModel(application: Application): AndroidViewModel(application) {
     }
     fun refresh() = perform { if(session==null)restore() else loadState() }
     fun syncQuietly() { if(!busy && panel==null && session!=null) perform { loadState() } }
-    fun selectOrganisation(id:String) {organisation=id;page="home";panel=null;refresh()}
-    fun selectDate(date:String) {asOf=date;refresh()}
-    fun navigate(target:String) {page=target;panel=null;error="";if(target=="users")perform {users=(api.request("/users") as JSONArray).objects()} }
-    fun open(value:Panel) {if(!busy){panel=value;error="";attachments=emptyList();if(value.type=="entryDetail")perform {attachments=(api.request("/entries/${value.id}/attachments") as JSONArray).objects()}}}
-    fun closePanel(){if(!busy){panel=null;error=""}}
+    fun selectOrganisation(id:String) {if(busy)return;organisation=id;page="home";panel=null;refresh()}
+    fun selectDate(date:String) {if(busy)return;asOf=date;refresh()}
+    fun navigate(target:String) {if(busy)return;page=target;panel=null;error="";if(target=="users")perform {users=(api.request("/users") as JSONArray).objects()} }
+    fun open(value:Panel) {if(!busy){resetDraft();panel=value;error="";attachments=emptyList();if(value.type=="entryDetail")perform {attachments=(api.request("/entries/${value.id}/attachments") as JSONArray).objects()}}}
+    private fun resetDraft(){draft.clear();draftInitialised=false;reviewDraft=null;lastDraftPayload="";draftRequestKey=java.util.UUID.randomUUID().toString()}
+    fun closePanel(){if(!busy){panel=null;error="";resetDraft()}}
     fun toggleTheme(){dark=!dark;prefs.edit().putBoolean("dark",dark).apply()}
     fun changeServer(value:String) {try{api.setOrigin(value);session=null;data=JSONObject();panel=null;error=""}catch(e:Exception){error=e.message.orEmpty()}}
     fun logout() = perform {try{api.request("/logout","POST",JSONObject())}finally{api.clear();session=null;data=JSONObject();panel=null;page="home"}}
     fun save(path:String,body:JSONObject,method:String="POST") = perform {
         val result=api.request(path,method,body) as JSONObject
-        panel=null
+        panel=null;resetDraft()
         if(path=="/password" || (path.startsWith("/users/") && path.substringAfterLast('/')==user.s("id"))) {api.clear();session=null;data=JSONObject();notice="Account updated. Sign in again.";return@perform}
         if(path=="/organisations")restore() else loadState()
         notice=if(result.s("status")=="pending")"Submitted for approval. Balances are unchanged." else "Saved successfully"
@@ -94,6 +100,25 @@ class WorkspaceModel(application: Application): AndroidViewModel(application) {
         val bytes=api.download(path)
         withContext(Dispatchers.IO){getApplication<Application>().contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: throw IllegalArgumentException("Cannot save to this location.")}
         notice="File saved"
+    }
+    fun exportReport(uri:Uri) = perform {
+        val balance=data.obj("balance");val name=data.rows("organisations").find{it.s("id")==organisation}?.s("name").orEmpty();val date=asOf
+        withContext(Dispatchers.IO){
+            val pdf=android.graphics.pdf.PdfDocument()
+            try{
+                val page=pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595,842,1).create());val canvas=page.canvas
+                val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);paint.color=android.graphics.Color.rgb(23,63,54);paint.textSize=30f;paint.typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)
+                canvas.drawText("ledgerly.",40f,58f,paint);paint.textSize=14f;canvas.drawText(name.take(65),40f,88f,paint);paint.textSize=11f;paint.typeface=android.graphics.Typeface.DEFAULT;canvas.drawText("Financial report | As of $date | INR",40f,110f,paint)
+                var y=148f
+                fun row(label:String,key:String,bold:Boolean=false){paint.textSize=12f;paint.typeface=if(bold)android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT;canvas.drawText(label,40f,y,paint);paint.textAlign=android.graphics.Paint.Align.RIGHT;canvas.drawText(rupees(balance.n(key)),555f,y,paint);paint.textAlign=android.graphics.Paint.Align.LEFT;y+=25f}
+                fun section(label:String){paint.textSize=14f;paint.typeface=android.graphics.Typeface.DEFAULT_BOLD;canvas.drawText(label,40f,y,paint);y+=30f}
+                section("PROFIT & LOSS");row("Recorded income","income");row("Operating expenses","expense");row("Interest","interest");row("Fees","fees");row("Net profit / loss","profit",true);y+=15f
+                section("BALANCE SHEET");row("Cash & bank","cash");row("Customer receivables","receivable");row("Total assets","assets",true);y+=10f;row("Loan principal","loans");row("Supplier payables","payable");row("Customer advances","advances");row("Total liabilities","liabilities",true);y+=10f;row("Owner capital","capital");row("Retained profit / loss","profit");row("Total equity","equity",true)
+                paint.textSize=9f;paint.typeface=android.graphics.Typeface.DEFAULT;canvas.drawText("Posted records only. Excludes taxes, fixed assets and unposted accrued interest.",40f,790f,paint)
+                pdf.finishPage(page);getApplication<Application>().contentResolver.openOutputStream(uri)?.use{pdf.writeTo(it)}?:throw IllegalArgumentException("Cannot save to this location.")
+            }finally{pdf.close()}
+        }
+        notice="Report saved as PDF"
     }
 }
 fun encode(s:String):String=URLEncoder.encode(s,"UTF-8")

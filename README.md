@@ -1,6 +1,6 @@
 # Ledgerly
 
-A local first release of the requested multi-user Android finance app. It combines a responsive interface, an Android WebView client and a shared Node.js server. The server database is authoritative; entries require a connection. The working name can be changed.
+A multi-user finance workspace with a native Android app built in Kotlin and Jetpack Compose, a browser dashboard and a shared Node.js server. The Android app has native screens, Canvas charts, forms, navigation and encrypted session storage. It contains no WebView. The server database is authoritative; entries require a connection.
 
 ## What works
 
@@ -34,11 +34,20 @@ On a phone connected to the same Wi-Fi, run `Start-Local.ps1 -LAN` and enter `ht
 
 ## Android build
 
-The `android` directory is a standard Android Gradle project using Android SDK 35, Java 8-compatible source and Android Gradle Plugin 8.7.2. Android Studio can open it; use JDK 17+ and compatible Gradle 8.9+.
+The `android` directory contains the **native Kotlin + Jetpack Compose app (v0.2.0)**. Open it in Android Studio or use the checked-in, checksum-verified Gradle 8.14.5 wrapper with JDK 17+ and Android SDK 35:
 
-For the constrained local build environment, `android/build-local.ps1` compiles and signs a debug APK directly with the installed SDK/JDK tools. It is a reproducible alternative to Gradle, not a production signing workflow. A local APK has already been built and its v2/v3 signatures verified.
+```bash
+cd android
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
 
-The debug app accepts local HTTP for testing. The release Gradle build blocks cleartext HTTP and requires HTTPS in the connection screen. Production signing keys must be generated and stored outside the repository. The Android app pins navigation to the origin entered by the administrator/user and does not expose a JavaScript-to-native bridge. Use its top-right menu for server settings and PDF printing.
+On Windows, use `.\build-local.ps1` or `.\gradlew.bat`. The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The Native Android GitHub workflow builds and lints the APK, runs money/date tests and exercises sign-in/navigation on an Android 35 emulator using a mock server. Test fixtures never connect to the live workspace.
+
+The native debug package is `com.ledgerly.app.native.debug`, so it can coexist with the old WebView test app. Install the **native** APK, connect to `https://ledgerly.novaiq.in` and sign in with your existing server account. No database migration or server reinstall is needed. APKs produced on different machines may have different debug signing certificates; uninstall the previous native debug client if Android reports a signature conflict. Server records are unaffected.
+
+Native features include sign-in, light/dark themes, animated dashboard charts, loans/terms, financial entry review, project/customer/account management, user access, approvals, reversals, audit details, attachments and CSV/PDF exports. Dates use native pickers; files use the Android document picker. Active form drafts and idempotency keys survive rotation in memory; they are not saved across process termination. Financial data is fetched from the server and is not stored as an offline ledger. Sessions are encrypted with Android Keystore; passwords are never persisted.
+
+The debug build accepts HTTP for local testing. Release builds require HTTPS. Production release signing is deliberately not configured; keep release keys outside Git. The browser dashboard remains available independently, but it is not used to render Android screens.
 
 ## Tests and backup
 
@@ -91,7 +100,7 @@ This is a **tested local MVP**, not a claim of production certification. Before 
 - Add detailed instalment schedules, automatic reminders, project-level permission scopes, receipt splitting, invoice allocation and spreadsheet import/reconciliation as required. The current access boundary is organisation-wide, and one entry belongs to one project.
 - Perform security review, load testing, device testing and a backup-restore drill. Malware scanning for attachments and MFA are not yet included. Attachments should only be opened from trusted staff.
 - The single-server SQLite/WAL design is suitable for a small pilot. Load-test the actual concurrency before launch; migrate to a managed database before running multiple app replicas. Do not put the SQLite database on network storage.
-- Test Android file uploads/downloads, printing, connection recovery, rotation and session expiry on target physical devices. The APK build/signature and responsive web flows have been checked; no physical Android device has been used yet.
+- Test the native app on target physical devices, including attachments, document export, connection recovery and session expiry. Emulator checks use a mock server; no physical Android device or live financial transaction was used for automated UI testing.
 
 ## Implementation references
 
