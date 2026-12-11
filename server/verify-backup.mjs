@@ -1,0 +1,12 @@
+import { DatabaseSync } from 'node:sqlite';
+import { resolve } from 'node:path';
+const file=process.argv[2];
+if(!file) throw new Error('Usage: node server/verify-backup.mjs path/to/ledgerly.db');
+const db=new DatabaseSync(resolve(file),{readOnly:true});
+const integrity=db.prepare('PRAGMA integrity_check').all();
+const foreignKeys=db.prepare('PRAGMA foreign_key_check').all();
+const unbalanced=db.prepare('SELECT entry_id,SUM(amount) difference FROM lines GROUP BY entry_id HAVING SUM(amount)<>0').all();
+const missing=db.prepare('SELECT e.id FROM entries e LEFT JOIN lines l ON l.entry_id=e.id GROUP BY e.id HAVING COUNT(l.id)<2').all();
+if(integrity.some(r=>r.integrity_check!=='ok')||foreignKeys.length||unbalanced.length||missing.length) throw new Error('Backup failed integrity, foreign-key or journal checks');
+console.log(JSON.stringify({integrity:'ok',balanced:true,entries:db.prepare('SELECT COUNT(*) n FROM entries').get().n,users:db.prepare('SELECT COUNT(*) n FROM users').get().n}));
+db.close();

@@ -1,0 +1,7 @@
+data
+backups
+.env
+.git
+android
+test
+*.log

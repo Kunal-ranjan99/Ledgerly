@@ -1,0 +1,30 @@
+name: Validate app and deployment
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+      - run: npm test
+      - run: node --check public/app.js && bash -n install.sh
+      - name: Build and smoke-test deployment
+        env:
+          APP_DOMAIN: ledgerly.example.com
+        run: |
+          docker compose config --quiet
+          docker compose build app
+          test "$(docker compose run --rm -T app node server/deploy-init.mjs --check)" = empty
+          printf '%s\n' 'CI Owner' 'ci@example.com' 'CI-only-fixture-password-2026' 'CI Organisation' | docker compose run --rm -T app node server/deploy-init.mjs
+          test "$(docker compose run --rm -T app node server/deploy-init.mjs --check)" = ready
+          docker compose up -d --wait app
+          docker compose exec -T app node -e "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      - name: Clean up disposable CI database
+        if: always()
+        env:
+          APP_DOMAIN: ledgerly.example.com
+        run: docker compose down -v

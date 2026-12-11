@@ -1,0 +1,11 @@
+import { DatabaseSync, backup } from 'node:sqlite';
+import { mkdirSync, cpSync, writeFileSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+const source=process.env.DB_PATH||resolve('data/ledgerly.db');
+const target=resolve('backups',new Date().toISOString().replaceAll(':','-'));
+mkdirSync(target,{recursive:true});
+const db=new DatabaseSync(source); await backup(db,resolve(target,'ledgerly.db')); db.close();
+const uploads=process.env.UPLOAD_DIR||resolve('data/attachments');
+if(existsSync(uploads)) cpSync(uploads,resolve(target,'attachments'),{recursive:true,force:false});
+writeFileSync(resolve(target,'RESTORE.txt'),'Stop the server. Restore ledgerly.db and the attachments directory together. Keep the old data until the restored application is verified. Protect backups as financial records.');
+console.log('Backup saved to '+target);

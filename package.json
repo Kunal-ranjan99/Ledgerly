@@ -1,0 +1,13 @@
+{
+  "name": "ledgerly",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.15.0 <25" },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "test": "node --test --test-isolation=none --test-concurrency=1 test/*.test.mjs",
+    "init": "node server/init.mjs",
+    "backup": "node server/backup.mjs"
+  }
+}

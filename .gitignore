@@ -1,0 +1,11 @@
+data/
+backups/
+.env
+*.log
+android/.gradle/
+android/**/build/
+android/local.properties
+android/key.properties
+*.jks
+*.keystore
+node_modules/
