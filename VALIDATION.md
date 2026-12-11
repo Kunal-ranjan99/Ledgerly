@@ -15,11 +15,15 @@
 - No browser console errors during inspected flows.
 - Local backup passed SQLite integrity/foreign-key checks and all journals balanced (24 demo entries at the time of inspection).
 - Android test APK compiled; v2/v3 signatures verified. Package `com.ledgerly.app.debug`, version 0.1.0, minimum API 26, target API 35. Separate package from a future release app.
+- Loading feedback checked in the browser: refresh reports a busy state and disables the triggering button, then clears the indicator and restores the control. Entry dialog opens correctly; inspected flows produced no console errors.
+- Android native page progress bar compiled into the updated APK; signatures verified again.
+- Fresh deployment setup created an owner and clean organisation; subsequent checks recognised the existing owner.
+- [GitHub Ubuntu validation](https://github.com/Kunal-ranjan99/Ledgerly/actions/runs/48737974179) passed all 19 tests, JavaScript and Bash syntax checks, Docker build, clean first-owner setup, repeat setup detection and container health check.
 
 ## Not yet verified or implemented
 
 - No physical Android device test or emulator runtime test was performed. Native uploads, downloads, print-to-PDF, rotation and reconnect behaviour need target-device validation.
-- EC2/Docker/Caddy deployment, production signing, external security review, concurrent-load testing and off-server backup restoration remain pending.
+- Actual EC2 deployment and DNS/HTTPS certificate issuance, production signing, external security review, concurrent-load testing and off-server backup restoration remain pending. Docker build and app startup passed on the Ubuntu CI runner.
 - Automatic interest accrual/amortisation and instalment reminders remain pending; the app currently stores interest terms and uses explicitly confirmed repayment allocations.
 - Complete accounting extensions (fixed assets, depreciation, inventory, taxes), project-level access scopes, split receipts and spreadsheet import remain pending.
 

@@ -19,6 +19,8 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> upload;
     private boolean debug;
     private TextView status;
+    private ProgressBar loading;
+    private boolean pageFailed;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         debug=(getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)!=0;
@@ -31,7 +33,9 @@ public final class MainActivity extends Activity {
         LinearLayout toolbar=new LinearLayout(this);toolbar.setGravity(Gravity.CENTER_VERTICAL);toolbar.setPadding(dp(16),0,dp(8),0);toolbar.setBackgroundColor(Color.rgb(245,246,242));
         status=new TextView(this);status.setText("LEDGERLY  ·  WORKSPACE");status.setTextSize(10);status.setTextColor(Color.rgb(100,119,105));toolbar.addView(status,new LinearLayout.LayoutParams(0,dp(36),1));status.setGravity(Gravity.CENTER_VERTICAL);
         TextView menu=new TextView(this);menu.setText("⋮");menu.setTextSize(25);menu.setGravity(Gravity.CENTER);menu.setContentDescription("Workspace options");toolbar.addView(menu,new LinearLayout.LayoutParams(dp(40),dp(36)));menu.setOnClickListener(v->showMenu(menu));
-        root.addView(toolbar);web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
+        root.addView(toolbar);
+        loading=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);loading.setMax(100);loading.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.rgb(40,90,69)));loading.setVisibility(View.INVISIBLE);loading.setContentDescription("Loading workspace");root.addView(loading,new LinearLayout.LayoutParams(-1,dp(3)));
+        web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
         web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);
         web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -40,10 +44,12 @@ public final class MainActivity extends Activity {
         WebView.setWebContentsDebuggingEnabled(debug);
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){return !sameOrigin(req.getUrl().toString());}
-            @Override public void onPageFinished(WebView view,String url){status.setText("LEDGERLY  ·  "+(origin.startsWith("https:")?"CONNECTED":"LOCAL TEST SERVER"));}
-            @Override public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError error){if(req.isForMainFrame()){status.setText("CONNECTION UNAVAILABLE");new AlertDialog.Builder(MainActivity.this).setTitle("Cannot reach your workspace").setMessage("Check your connection and make sure the server is running. Your saved transactions remain on the server.").setPositiveButton("Retry",(d,w)->web.loadUrl(origin)).setNegativeButton("Server settings",(d,w)->configure()).show();}}
+            @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){pageFailed=false;loading.setProgress(0);loading.setVisibility(View.VISIBLE);status.setText("OPENING WORKSPACE…");}
+            @Override public void onPageFinished(WebView view,String url){loading.setVisibility(View.INVISIBLE);if(!pageFailed)status.setText("LEDGERLY  ·  "+(origin.startsWith("https:")?"CONNECTED":"LOCAL TEST SERVER"));}
+            @Override public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError error){if(req.isForMainFrame()){pageFailed=true;loading.setVisibility(View.INVISIBLE);status.setText("CONNECTION UNAVAILABLE");new AlertDialog.Builder(MainActivity.this).setTitle("Cannot reach your workspace").setMessage("Check your connection and make sure the server is running. Your saved transactions remain on the server.").setPositiveButton("Retry",(d,w)->web.loadUrl(origin)).setNegativeButton("Server settings",(d,w)->configure()).show();}}
         });
         web.setWebChromeClient(new WebChromeClient(){
+            @Override public void onProgressChanged(WebView view,int progress){loading.setProgress(progress,true);if(progress>=100||pageFailed)loading.setVisibility(View.INVISIBLE);}
             @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){if(upload!=null)upload.onReceiveValue(null);upload=callback;Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/pdf","image/png","image/jpeg"});try{startActivityForResult(intent,41);}catch(ActivityNotFoundException e){upload.onReceiveValue(null);upload=null;return false;}return true;}
         });
         web.setDownloadListener((url,agent,disposition,mime,length)->{
