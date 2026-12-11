@@ -4,6 +4,7 @@ backups/
 *.log
 android/.gradle/
 android/.kotlin/
+android/native-screenshots/
 android/**/build/
 android/local.properties
 android/key.properties
