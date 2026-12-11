@@ -54,6 +54,8 @@ Backup uses SQLite's online backup API and copies attachments into the same back
 
 ## GitHub and Ubuntu EC2
 
+The configured production domain is **https://ledgerly.novaiq.in**. New Android installations prefill this address, and the installer uses it when you press Enter at the domain prompt. Existing saved Android server settings and server `.env` configuration are preserved. Point this hostname's DNS to your EC2 public IP before HTTPS setup.
+
 Repository: https://github.com/Kunal-ranjan99/Ledgerly
 
 On an **Ubuntu 22.04, 24.04, 26.04 or 26.10 EC2 instance**, point a domain/subdomain at its public IP (prefer an Elastic IP). Allow inbound TCP 80 and 443 in the EC2 security group; restrict SSH to your IP. Keep port 8787 closed. Private repositories require GitHub authentication when cloning. These releases are listed in Docker's official Ubuntu support documentation; the installer uses your actual release codename for its package repository.

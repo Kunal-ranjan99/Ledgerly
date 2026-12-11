@@ -18,7 +18,8 @@ echo 'Keep SSH restricted to your IP. Database port 8787 will remain internal.'
 if [[ -f .env ]]; then
   APP_DOMAIN=$(sed -n 's/^APP_DOMAIN=//p' .env | head -n 1)
 else
-  read -r -p 'Domain (for example finance.example.com): ' APP_DOMAIN <&3
+  read -r -p 'Domain [ledgerly.novaiq.in]: ' APP_DOMAIN <&3
+  APP_DOMAIN=${APP_DOMAIN:-ledgerly.novaiq.in}
 fi
 [[ ${APP_DOMAIN:-} =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$ ]] || { echo 'Enter a DNS hostname without https:// or a path.' >&2; exit 1; }
 if [[ ! -f .env ]]; then printf 'APP_DOMAIN=%s\n' "$APP_DOMAIN" > .env; fi
