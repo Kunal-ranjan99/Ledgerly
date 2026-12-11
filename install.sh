@@ -8,7 +8,9 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 [[ -f compose.yaml && -f server/deploy-init.mjs ]] || { echo 'Run this script from the complete repository.' >&2; exit 1; }
 source /etc/os-release
 [[ $ID == ubuntu ]] || { echo 'This installer supports Ubuntu.' >&2; exit 1; }
-case "$VERSION_ID" in 22.04|24.04) ;; *) echo 'Use Ubuntu 22.04 or 24.04 LTS.' >&2; exit 1;; esac
+case "$VERSION_ID" in 22.04|24.04|26.04|26.10) ;; *) echo "Ubuntu $VERSION_ID is not supported by this installer. Supported versions: 22.04, 24.04, 26.04 and 26.10." >&2; exit 1;; esac
+docker_codename=${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}
+[[ -n $docker_codename ]] || { echo 'Ubuntu release codename is missing from /etc/os-release.' >&2; exit 1; }
 exec 3<>/dev/tty
 echo 'Ledgerly — Ubuntu EC2 setup'
 echo 'Point a domain at this EC2 server and allow inbound TCP 80/443 in its security group.'
@@ -28,7 +30,7 @@ if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; t
   install -m 0755 -d /etc/apt/keyrings
   curl --fail --silent --show-error --location https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
   chmod a+r /etc/apt/keyrings/docker.asc
-  printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' "$(dpkg --print-architecture)" "$VERSION_CODENAME" > /etc/apt/sources.list.d/ledgerly-docker.list
+  printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' "$(dpkg --print-architecture)" "$docker_codename" > /etc/apt/sources.list.d/ledgerly-docker.list
   apt-get update
   apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 fi

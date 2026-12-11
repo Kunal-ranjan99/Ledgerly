@@ -56,7 +56,7 @@ Backup uses SQLite's online backup API and copies attachments into the same back
 
 Repository: https://github.com/Kunal-ranjan99/Ledgerly
 
-On a fresh **Ubuntu 22.04 or 24.04 LTS EC2 instance**, point a domain/subdomain at its public IP (prefer an Elastic IP). Allow inbound TCP 80 and 443 in the EC2 security group; restrict SSH to your IP. Keep port 8787 closed. Private repositories require GitHub authentication when cloning.
+On an **Ubuntu 22.04, 24.04, 26.04 or 26.10 EC2 instance**, point a domain/subdomain at its public IP (prefer an Elastic IP). Allow inbound TCP 80 and 443 in the EC2 security group; restrict SSH to your IP. Keep port 8787 closed. Private repositories require GitHub authentication when cloning. These releases are listed in Docker's official Ubuntu support documentation; the installer uses your actual release codename for its package repository.
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
